@@ -1,0 +1,14 @@
+<Bindings>
+  <Binding name="SCHUTZHELFER_MODE" header="SCHUTZHELFER">
+    SchutzHelfer_ToggleMode()
+  </Binding>
+  <Binding name="SCHUTZHELFER_SINGLE">
+    SchutzHelfer_SetMode("single")
+  </Binding>
+  <Binding name="SCHUTZHELFER_AOE">
+    SchutzHelfer_SetMode("aoe")
+  </Binding>
+  <Binding name="SCHUTZHELFER_AUTO">
+    SchutzHelfer_SetMode("auto")
+  </Binding>
+</Bindings>

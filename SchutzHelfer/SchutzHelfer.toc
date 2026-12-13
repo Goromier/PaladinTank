@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Paladin Tank
+## Title-deDE: Schutz-Helfer
+## IconTexture: Interface\AddOns\SchutzHelfer\Logo
+## Notes: Rotation helper for Protection Paladins (WoW Forever): next ability, single target / AoE mode (manual or automatic), cooldown bar with Forbearance warning and warnings for missing Righteous Fury, seal, aura or low mana. Language: automatic, German or English. Command: /prottank
+## Notes-deDE: Rotationshilfe für Schutz-Paladine (WoW Forever): nächste Fähigkeit, Einzelziel/AoE (von Hand oder automatisch), Cooldown-Leiste mit Vorahnung-Warnung und Warnungen bei fehlendem Zorn der Gerechtigkeit, Siegel, Aura oder wenig Mana. Sprache automatisch, Deutsch oder Englisch. Befehl: /schutz
+## Author: Goromier
+## Version: 0.1.1
+## SavedVariablesPerCharacter: SchutzHelferDB
+
+SchutzHelfer.lua
