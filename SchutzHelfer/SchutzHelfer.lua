@@ -9,7 +9,7 @@
 -- Befehl: /schutz (auch /prottank) oeffnet das Menue, /schutz hilfe
 ------------------------------------------------------------
 local ADDON, ns = ...
-local VERSION = "0.1.1"
+local VERSION = "0.1.3"
 
 -- CLIENT_DE = Sprache des Spiels (fuer Zaubernamen), IS_DE = Anzeigesprache
 local CLIENT_DE = (GetLocale() == "deDE")
@@ -154,8 +154,24 @@ local CD_DEFAULT = {
 local castAt = {}          -- key -> Zeitpunkt des letzten Wirkens
 local db                   -- Einstellungen (wird beim Login gesetzt)
 
+-- NEU 0.1.3: Mit "Addon Schmiede: Paladin" teilen sich die Module das Gedaechtnis
+local function Forge() return PaladinForge and PaladinForge.GetCD and PaladinForge or nil end
+
 local function CDDur(key)
-  return (db and db.cdMem and db.cdMem[key]) or CD_DEFAULT[key] or 0
+  local f = Forge()
+  return (db and db.cdMem and db.cdMem[key]) or (f and f.GetCD(key)) or CD_DEFAULT[key] or 0
+end
+
+local function CDSeen(key)
+  if db and db.cdSeen and db.cdSeen[key] then return true end
+  local f = Forge()
+  return f and f.CDSeen(key) or false
+end
+
+-- Siegeldauer: vom Siegel-Helfer gelernt (ueber den Kern), sonst Ersatzwert
+local function SealDurNow(key)
+  local f = Forge()
+  return (f and f.SealDur(key)) or SEAL_DUR
 end
 
 -- Restliche Abklingzeit (ohne globale Abklingzeit): left, start, dauer
@@ -189,12 +205,14 @@ local function CDLeft(key)
         db.cdMem[key] = math.floor(rd + 0.5)
         db.cdSeen = db.cdSeen or {}
         db.cdSeen[key] = true                         -- Spiel meldet diese Abklingzeit
+        local f = Forge()
+        if f then f.LearnCD(key, rd) end
       end
       return left, rs, rd
     end
     -- Spiel meldet "bereit", obwohl gerade erst gewirkt: kurz der eigenen Zaehlung trauen
     -- Hat das Spiel diese Abklingzeit noch nie gemeldet, zaehlt das Addon selbst.
-    if mine and (now - c < 1.5 or not (db and db.cdSeen and db.cdSeen[key])) then return mine, c, dur end
+    if mine and (now - c < 1.5 or not CDSeen(key)) then return mine, c, dur end
     return 0
   end
   if mine then return mine, c, dur end
@@ -299,7 +317,7 @@ local function BuffUp(key, names, dur)
   return false
 end
 
-local function SealUp()      return BuffUp("seal", sealNames, SEAL_DUR) end
+local function SealUp()      return BuffUp("seal", sealNames, SealDurNow()) end
 local function FuryUp()      return BuffUp("zorn", SP.zorn.name, 1800) end
 local function AuraUp()      return BuffUp("aura", auraNames, 0) end
 local function FurorUp()
@@ -317,8 +335,8 @@ local function OnCast(spellID)
   local now = GetTime()
   pcall(function()
     if n == SP.zorn.name then track.zorn = now + 1800 end
-    if sealNames[n] then track.seal = now + SEAL_DUR end
-    if n == SP.furor.name then track.furor = now + SEAL_DUR end
+    if sealNames[n] then track.seal = now + SealDurNow() end
+    if n == SP.furor.name then track.furor = now + SealDurNow("furor") end
     if auraNames[n] then track.aura = true end
     local k = nameToKey[n]
     if k then castAt[k] = now end
@@ -657,7 +675,9 @@ local function Warnings(now, testing)
   if db.warnFury and SP.zorn.known and not FuryUp() then
     return L("ZORN DER GERECHTIGKEIT FEHLT!", "NO RIGHTEOUS FURY!")
   end
-  if db.warnSeal and combat and SP.richt.known and not SealUp() then
+  -- NEU 0.1.2: Zeigt der Siegel-Helfer schon "Kein Siegel", hier nicht doppelt warnen
+  local sealElsewhere = PaladinForge and PaladinForge.SealWarnElsewhere and PaladinForge.SealWarnElsewhere()
+  if db.warnSeal and combat and SP.richt.known and not SealUp() and not sealElsewhere then
     return L("KEIN SIEGEL!", "NO SEAL!")
   end
   if db.warnAura and not AuraUp() then
@@ -1135,11 +1155,14 @@ ev:SetScript("OnEvent", function(self, event, ...)
     holder:Show()
     RegisterOptions()
 
-    self:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
-    self:RegisterEvent("PLAYER_DEAD")
-    self:RegisterEvent("PLAYER_REGEN_ENABLED")
-    self:RegisterEvent("SPELLS_CHANGED")
-    self:RegisterEvent("LEARNED_SPELL_IN_TAB")
+    -- Einzeln geschuetzt: Forever kennt nicht jedes Ereignis (z. B. LEARNED_SPELL_IN_TAB)
+    if not pcall(self.RegisterUnitEvent, self, "UNIT_SPELLCAST_SUCCEEDED", "player") then
+      pcall(self.RegisterEvent, self, "UNIT_SPELLCAST_SUCCEEDED")
+    end
+    for _, e in ipairs({ "PLAYER_DEAD", "PLAYER_REGEN_ENABLED", "SPELLS_CHANGED",
+                         "LEARNED_SPELL_IN_TAB", "LEARNED_SPELL_IN_SKILL_LINE" }) do
+      pcall(self.RegisterEvent, self, e)
+    end
     -- Kampflog: nicht jeder Client erlaubt ihn Addons
     pcall(self.RegisterEvent, self, "COMBAT_LOG_EVENT_UNFILTERED")
     Print(L("geladen (", "loaded (") .. VERSION .. L("). Menü: /schutz – Hilfe: /schutz hilfe",
@@ -1147,14 +1170,15 @@ ev:SetScript("OnEvent", function(self, event, ...)
   elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
     OnCombatLog()
   elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
-    local _, _, spellID = ...
+    local unit, _, spellID = ...
+    if unit ~= "player" then return end
     OnCast(spellID)
   elseif event == "PLAYER_DEAD" then
     track.zorn, track.seal, track.furor, track.aura = nil, nil, nil, nil
     wipe(enemies)
   elseif event == "PLAYER_REGEN_ENABLED" then
     wipe(enemies)
-  elseif event == "SPELLS_CHANGED" or event == "LEARNED_SPELL_IN_TAB" then
+  elseif event == "SPELLS_CHANGED" or event == "LEARNED_SPELL_IN_TAB" or event == "LEARNED_SPELL_IN_SKILL_LINE" then
     ResolveSpells()
     Layout()
   end
