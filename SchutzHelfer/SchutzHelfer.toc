@@ -6,6 +6,7 @@
 ## Notes-deDE: Rotationshilfe für Schutz-Paladine (WoW Forever): nächste Fähigkeit, Einzelziel/AoE (von Hand oder automatisch), Cooldown-Leiste mit Vorahnung-Warnung und Warnungen bei fehlendem Zorn der Gerechtigkeit, Siegel, Aura oder wenig Mana. Sprache automatisch, Deutsch oder Englisch. Befehl: /schutz
 ## Author: Goromier
 ## Version: 0.1.3
+## X-Curse-Project-ID: 1871180
 ## SavedVariablesPerCharacter: SchutzHelferDB
 
 SchutzHelfer.lua
