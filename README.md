@@ -11,7 +11,7 @@ Zeigt dir im Kampf, welche Fähigkeit als Nächstes dran ist – für Einzelziel
 ## Funktionen
 
 - **Rotationsanzeige:** großes Symbol für die nächste Fähigkeit, daneben die zwei danach – nach der Prioliste aus unserem Schutz-Paladin-Guide
-- **Einzelziel / AoE / Auto:** umschalten per Knopf, Taste oder Befehl; Auto wechselt ab 2 Gegnern auf AoE
+- **Einzelziel / AoE / Auto:** umschalten per Knopf, Taste oder Befehl; Auto wechselt ab 2 Gegnern auf AoE (dafür die gegnerischen Namensplaketten einschalten)
 - **Cooldown-Leiste:** Bollwerk des Templers, Gottesschild, Handauflegung, Segen des Schutzes, Schnelles Richturteil – rot, solange *Vorahnung* läuft
 - **Warnungen** in der Bildschirmmitte bei fehlendem Zorn der Gerechtigkeit, Siegel oder Aura und bei wenig Mana
 - **Eigene Abklingzeit-Zählung** für Zauber, deren Abklingzeit WoW Forever im Kampf verbirgt
