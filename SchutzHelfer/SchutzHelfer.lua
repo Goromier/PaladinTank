@@ -1,5 +1,5 @@
 ------------------------------------------------------------
--- Schutz-Helfer / Paladin Tank 0.1.1 – Goromier
+-- Schutz-Helfer / Paladin Tank 0.1.4 – Goromier
 -- Rotationshilfe fuer den Schutz-Paladin (WoW Forever):
 --  * Grosses Symbol: naechste Faehigkeit, daneben die zwei danach
 --  * Prioritaet wie im Guide (1 Ziel / AoE), Umschalten von Hand oder automatisch
@@ -9,7 +9,7 @@
 -- Befehl: /schutz (auch /prottank) oeffnet das Menue, /schutz hilfe
 ------------------------------------------------------------
 local ADDON, ns = ...
-local VERSION = "0.1.3"
+local VERSION = "0.1.4"
 
 -- CLIENT_DE = Sprache des Spiels (fuer Zaubernamen), IS_DE = Anzeigesprache
 local CLIENT_DE = (GetLocale() == "deDE")
@@ -345,29 +345,10 @@ end
 
 ------------------------------------------------------------
 -- Gegner zaehlen (Auto-Modus)
--- 1) Kampflog, falls der Client ihn liefert  2) Namensplaketten
+-- Nur ueber Namensplaketten: Das Kampflog ist in WoW Forever fuer Addons
+-- gesperrt. Schon das Anmelden loest ADDON_ACTION_FORBIDDEN aus, auch in pcall.
 ------------------------------------------------------------
-local enemies = {}
-local playerGUID
-local HOSTILE = COMBATLOG_OBJECT_REACTION_HOSTILE or 0x40
-
-local function OnCombatLog()
-  pcall(function()
-    local _, sub, _, sGUID, _, sFlags, _, dGUID, _, dFlags = CombatLogGetCurrentEventInfo()
-    if sub == "UNIT_DIED" or sub == "UNIT_DESTROYED" then enemies[dGUID] = nil return end
-    if dGUID == playerGUID and sFlags and bit.band(sFlags, HOSTILE) > 0 then
-      enemies[sGUID] = GetTime()
-    elseif sGUID == playerGUID and dFlags and bit.band(dFlags, HOSTILE) > 0 and sub:find("DAMAGE") then
-      enemies[dGUID] = GetTime()
-    end
-  end)
-end
-
 local function CountEnemies()
-  local now, n = GetTime(), 0
-  for g, t in pairs(enemies) do
-    if now - t > 4 then enemies[g] = nil else n = n + 1 end
-  end
   local plates = 0
   pcall(function()
     if not (C_NamePlate and C_NamePlate.GetNamePlates) then return end
@@ -379,7 +360,7 @@ local function CountEnemies()
       end
     end
   end)
-  return math.max(n, plates)
+  return plates
 end
 
 local function IsAoE()
@@ -1142,7 +1123,6 @@ ev:SetScript("OnEvent", function(self, event, ...)
     for k, v in pairs(DEFAULTS) do if db[k] == nil then db[k] = v end end
     if db.lang ~= "de" and db.lang ~= "en" then db.lang = "auto" end
     if db.mode ~= "single" and db.mode ~= "aoe" then db.mode = "auto" end
-    playerGUID = UnitGUID("player")
     ApplyLanguage()
     ResolveSpells()
     holder:ClearAllPoints()
@@ -1159,25 +1139,18 @@ ev:SetScript("OnEvent", function(self, event, ...)
     if not pcall(self.RegisterUnitEvent, self, "UNIT_SPELLCAST_SUCCEEDED", "player") then
       pcall(self.RegisterEvent, self, "UNIT_SPELLCAST_SUCCEEDED")
     end
-    for _, e in ipairs({ "PLAYER_DEAD", "PLAYER_REGEN_ENABLED", "SPELLS_CHANGED",
+    for _, e in ipairs({ "PLAYER_DEAD", "SPELLS_CHANGED",
                          "LEARNED_SPELL_IN_TAB", "LEARNED_SPELL_IN_SKILL_LINE" }) do
       pcall(self.RegisterEvent, self, e)
     end
-    -- Kampflog: nicht jeder Client erlaubt ihn Addons
-    pcall(self.RegisterEvent, self, "COMBAT_LOG_EVENT_UNFILTERED")
     Print(L("geladen (", "loaded (") .. VERSION .. L("). Menü: /schutz – Hilfe: /schutz hilfe",
                                                      "). Menu: /prottank – Help: /prottank help"))
-  elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
-    OnCombatLog()
   elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
     local unit, _, spellID = ...
     if unit ~= "player" then return end
     OnCast(spellID)
   elseif event == "PLAYER_DEAD" then
     track.zorn, track.seal, track.furor, track.aura = nil, nil, nil, nil
-    wipe(enemies)
-  elseif event == "PLAYER_REGEN_ENABLED" then
-    wipe(enemies)
   elseif event == "SPELLS_CHANGED" or event == "LEARNED_SPELL_IN_TAB" or event == "LEARNED_SPELL_IN_SKILL_LINE" then
     ResolveSpells()
     Layout()
